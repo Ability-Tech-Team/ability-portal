@@ -17,6 +17,15 @@ describe("getPortalApiUrl", () => {
     }
   });
 
+  it("is the Portal's own proxy path during next dev", () => {
+    vi.stubEnv("NODE_ENV", "development");
+    vi.stubEnv("NEXT_PUBLIC_PORTAL_API_URL", "https://portal-api.example.com/portal");
+    expect(getPortalApiUrl()).toBe("/api/dev-proxy/portal");
+
+    vi.stubEnv("NEXT_PUBLIC_PORTAL_API_URL", "http://portal-api.example.com");
+    expect(getPortalApiUrl()).toBeNull();
+  });
+
   it.each([undefined, "", "http://portal-api.example.com", "https://user:pw@portal-api.example.com", "https://x.example/?token=1"])(
     "has no address for %j",
     (value) => {

@@ -2,7 +2,9 @@
  * The portal backend's sign-in and sign-out, called from the browser so that
  * the browser itself receives (and later drops) the backend's HttpOnly
  * `access_token` cookie, which Ability CRM's and Community Admin's APIs accept.
- * The password goes only to the backend, never to the Portal's server.
+ * The password goes only to the backend, never to the Portal's server. The
+ * exception is `next dev`, where `baseUrl` is the local dev server's proxy
+ * (src/lib/devApiProxy.ts).
  *
  * `baseUrl` includes the backend's `/portal` prefix (`.../portal/auth/login`).
  * Statuses follow the backend's OpenAPI description (`/docs-json`). Anything

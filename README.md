@@ -8,9 +8,7 @@ The home page then shows two animated product cards, **Community Admin** and
 lists for the user opens its separately deployed app in the selected
 language; the other card says it isn't included.
 
-The dev portal backend doesn't answer CORS for the Portal's origin yet, so
-the browser blocks the sign-in, which reports the service as unavailable. A
-card is never an access decision: each product and its API enforce access
+A card is never an access decision: each product and its API enforce access
 themselves.
 
 Read `../AGENTS.md` and `../docs/MIGRATION.md` before working here.
@@ -34,7 +32,8 @@ preferred supported locale), and a signed-out visitor lands on `/en/sign-in`.
 product. To follow the links locally, run `npm run dev` from `CRM/` instead: it
 starts the Portal, Ability CRM (9994), and Community Admin (9993) together (see
 `../README.md`). Signing in needs the portal backend at
-`NEXT_PUBLIC_PORTAL_API_URL`, with the Portal's origin in its CORS allowlist.
+`NEXT_PUBLIC_PORTAL_API_URL` (the dev server, `https://api-prd.ability-tech.com/portal`,
+by default), reached through the local API proxy below.
 
 | Task | Command (from this directory) |
 | --- | --- |
@@ -43,6 +42,25 @@ starts the Portal, Ability CRM (9994), and Community Admin (9993) together (see
 | Unit tests (Vitest) | `npm test` |
 | Production build | `npm run build` |
 | Production server | `npm run start` |
+
+### Local API proxy (`npm run dev` only)
+
+- **Why:** the portal backend's CORS lists only the deployed Portal, and its
+  `access_token` cookie would belong to the backend's host, out of reach of
+  the products on `localhost`.
+- **How:** during `next dev`, the browser calls this app's own
+  `/api/dev-proxy/portal`, and `next.config.ts` forwards each call
+  (`src/lib/devApiProxy.ts`). The backend's `access_token` cookie is then
+  stored for `localhost`, where the Portal, Ability CRM, and Community Admin
+  all receive it, so local runs need no CORS entry.
+- **Same-origin only:** a request from another site (by `Sec-Fetch-Site`)
+  doesn't match the rewrite and gets a 404.
+- **Builds:** `next build` and the container have no rewrites; deployed, the
+  browser calls the backend directly. On a developer's machine the password passes through their own
+  dev server on its way to the backend; deployed, it never reaches the
+  Portal's server.
+- **Browsers:** checked in Edge. Safari may refuse the backend's `Secure`
+  cookie on `http://localhost`; use Chrome, Edge, or Firefox.
 
 `npm run build` (and `npm run dev`) downloads the Ability Tech web fonts
 (Montserrat, Inter, and Cairo) from Google Fonts through `next/font`, so the
@@ -127,8 +145,8 @@ at the next sign-in.
 | `NEXT_PUBLIC_PORTAL_API_URL` | the dev portal backend (`.env.local`) | The portal backend, called by the browser; public, inlined by `next build`. `https:`, or `http:` for loopback and private-network hosts |
 | `SESSION_COOKIE_DOMAIN` | empty | Deployed: the parent domain shared with both products, e.g. `apps.ability-tech.com`; server-only |
 
-The portal backend must list the Portal's origin in its CORS allowlist, with
-credentials. A missing or invalid address makes sign-in report the service as
+Deployed, the portal backend must list the Portal's origin in its CORS
+allowlist, with credentials (local runs use the proxy). A missing or invalid address makes sign-in report the service as
 unavailable. With several instances, deployments need a stable
 `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY`.
 

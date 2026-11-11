@@ -28,10 +28,10 @@ the workspace instead of assuming it exists.
 - **Status (2026-11-01):** sign-in through the portal backend, sign-out, the
   `ability_portal_session` cookie, and the card states are implemented and
   were checked end to end against contract stand-ins (again on 2026-11-02,
-  with production's `/portal` routes). Neither the dev nor the production
-  portal backend answers CORS for the Portal's origin yet, so a real sign-in
-  is blocked by the browser and reports the service as unavailable; behind
-  that, both answer 404 for real accounts (`../docs/MIGRATION.md`, problem 22). Do not add
+  with production's `/portal` routes). Since 2026-11-02 the real sign-in
+  works on the deployed Portal, and since 2026-11-11 locally through the
+  dev proxy, against the development server (`api-prd.ability-tech.com`,
+  despite its name; `../docs/MIGRATION.md`). Do not add
   fake users, demo credentials, a sign-in that accepts any password or checks
   it in the browser, a stub or bypass, fabricated products, localStorage
   switches, or true-by-default access helpers. A missing or unknown product
@@ -49,6 +49,13 @@ the workspace instead of assuming it exists.
     `Retry-After` when exposed), a `step` other than `done` is a client or
     project choice (not offered yet), and anything else, including a CORS
     block, is "unavailable".
+  - **Local development** (`src/lib/devApiProxy.ts`): under `next dev`,
+    `getPortalApiUrl()` returns `/api/dev-proxy/portal`, which
+    `next.config.ts` forwards to `NEXT_PUBLIC_PORTAL_API_URL` (same-origin
+    requests only). The browser then stores `access_token` for `localhost`,
+    where the products receive it, and no CORS entry is needed. There the
+    password passes through the developer's own dev server; builds have no
+    rewrites, so deployed it goes only to the backend.
   - `completeSignIn` checks the answer (`src/lib/signInAnswer.ts`), stores it,
     and redirects to `returnTo` (only a configured product destination,
     `src/lib/returnTo.ts`) or the Portal home. The answer passes through the
@@ -120,7 +127,8 @@ the workspace instead of assuming it exists.
   backend, which the browser calls; `http:` also allowed for private-network
   dev hosts) and the product destinations are public and inlined at build
   time. `SESSION_COOKIE_DOMAIN` is server-only and read at runtime. The portal
-  backend must list the Portal's origin in its CORS allowlist. Deployments
+  backend must list the Portal's origin in its CORS allowlist when deployed
+  (local runs use the proxy). Deployments
   with several instances need a stable `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY`;
   behind a proxy whose host differs from the browser's origin, set
   `serverActions.allowedOrigins`.
