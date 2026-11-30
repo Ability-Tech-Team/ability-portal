@@ -278,6 +278,11 @@ Imports use the root-based alias `@/src/...` (`"@/*": ["./*"]`).
 
 ## Repository
 
-This directory is its own Git repository, with its own `origin` remote on
-GitHub (`Ability-Tech-Team`). It shares no history or remote with Amer CRM or
-the other apps.
+Since 2026-11-12 the `CRM/` monorepo (`Ability-Tech-Team/ability-mono-repo`)
+tracks this directory, with Ability CRM and Community Admin. Since 2026-11-30
+it also contains its own repository (`origin`
+`Ability-Tech-Team/ability-portal`, branch `main`, the same files), so Git
+commands run here resolve to that one. Both hold this app (the user's request,
+2026-11-30). Neither shares history or a remote with Amer CRM or the backend
+(`../ability-crm-api`). Run Git from `CRM/` and say which repository you mean
+(`../README.md`, Repositories).

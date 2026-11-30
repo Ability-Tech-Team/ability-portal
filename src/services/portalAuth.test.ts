@@ -38,10 +38,53 @@ describe("signIn", () => {
     expect(await signIn(BASE, CREDENTIALS)).toEqual({ ok: true, answer: body });
   });
 
-  it("reports a step that asks to choose a client or project", async () => {
-    vi.stubGlobal("fetch", answer(200, { step: "choose_project" }));
+  it("reports a step that asks for another choice, such as a client", async () => {
+    vi.stubGlobal("fetch", answer(200, { step: "chooseClient", clients: [] }));
 
     expect(await signIn(BASE, CREDENTIALS)).toEqual({ ok: false, reason: "choice_required" });
+  });
+
+  it("returns the projects of a person who works in several", async () => {
+    vi.stubGlobal(
+      "fetch",
+      answer(200, {
+        step: "chooseProject",
+        client: { code: "client", nameEn: "Client", nameAr: "عميل", branding: { logoUrl: "https://x.example/l" } },
+        projects: [
+          { id: 2, nameEn: "Main Project", nameAr: "المشروع الرئيسي" },
+          { id: 4, nameEn: " Golf ", nameAr: null },
+        ],
+      }),
+    );
+
+    expect(await signIn(BASE, CREDENTIALS)).toEqual({
+      ok: false,
+      reason: "choose_project",
+      projects: [
+        { id: 2, nameEn: "Main Project", nameAr: "المشروع الرئيسي" },
+        { id: 4, nameEn: "Golf", nameAr: null },
+      ],
+    });
+  });
+
+  it.each([
+    ["no projects", { step: "chooseProject", projects: [] }],
+    ["no list", { step: "chooseProject" }],
+    ["a project without a numeric id", { step: "chooseProject", projects: [{ id: "2", nameEn: "Main" }] }],
+  ])("reports a project choice with %s as a choice it can't offer", async (_, body) => {
+    vi.stubGlobal("fetch", answer(200, body));
+
+    expect(await signIn(BASE, CREDENTIALS)).toEqual({ ok: false, reason: "choice_required" });
+  });
+
+  it("sends the chosen project with the credentials", async () => {
+    const fetchMock = answer(200, { step: "done", session: {} });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await signIn(BASE, { ...CREDENTIALS, projectId: 4 });
+
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(JSON.parse(String(init.body))).toEqual({ ...CREDENTIALS, projectId: 4 });
   });
 
   it.each([401, 422])("reports HTTP %i as wrong credentials", async (status) => {

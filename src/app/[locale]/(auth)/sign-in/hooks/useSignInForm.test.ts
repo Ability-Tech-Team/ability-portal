@@ -65,3 +65,116 @@ describe("submitSignIn", () => {
     await expect(submitSignIn(IDLE, form())).rejects.toBe(redirectError);
   });
 });
+
+describe("submitSignIn's project step", () => {
+  const EMAIL = "person@client.example";
+  const PROJECTS = [
+    { id: 2, nameEn: "Main Project", nameAr: "المشروع الرئيسي" },
+    { id: 4, nameEn: "Golf", nameAr: "جولف" },
+  ];
+  const STEP = {
+    status: "chooseProject",
+    email: EMAIL,
+    projects: PROJECTS,
+    error: null,
+    retryAfterMinutes: null,
+  } as const;
+
+  function choice(fields: Record<string, string>) {
+    const data = new FormData();
+    data.set("locale", "en");
+    for (const [name, value] of Object.entries(fields)) data.set(name, value);
+    return data;
+  }
+
+  beforeEach(() => {
+    vi.mocked(signIn).mockReset();
+    vi.mocked(completeSignIn).mockReset();
+  });
+
+  it("opens when the backend lists the person's projects", async () => {
+    vi.mocked(signIn).mockResolvedValue({
+      ok: false,
+      reason: "choose_project",
+      projects: PROJECTS,
+    });
+
+    await expect(submitSignIn(IDLE, form())).resolves.toEqual({
+      ...STEP,
+      email: "user@example.com",
+    });
+    expect(completeSignIn).not.toHaveBeenCalled();
+  });
+
+  it("signs in again with the chosen project and the confirmed password", async () => {
+    vi.mocked(signIn).mockResolvedValue({ ok: true, answer: { step: "done" } });
+    vi.mocked(completeSignIn).mockResolvedValue(IDLE);
+
+    await submitSignIn(
+      STEP,
+      choice({
+        projectId: "4",
+        password: "secret",
+        locale: "ar",
+        returnTo: "https://crm.example.com/ar",
+      }),
+    );
+
+    expect(signIn).toHaveBeenCalledWith(expect.any(String), {
+      email: EMAIL,
+      password: "secret",
+      projectId: 4,
+    });
+    expect(completeSignIn).toHaveBeenCalledWith({
+      email: EMAIL,
+      answer: { step: "done" },
+      returnTo: "https://crm.example.com/ar",
+      locale: "ar",
+    });
+  });
+
+  it.each([
+    ["a project that wasn't offered", { projectId: "9", password: "secret" }, "project_required"],
+    ["no project", { projectId: "", password: "secret" }, "project_required"],
+    ["no password", { projectId: "2", password: "" }, "password_required"],
+  ])("refuses %s without calling the backend", async (_, fields, error) => {
+    await expect(submitSignIn(STEP, choice(fields))).resolves.toMatchObject({
+      status: "chooseProject",
+      error,
+    });
+    expect(signIn).not.toHaveBeenCalled();
+  });
+
+  it("says the password is wrong on 401, keeping the projects", async () => {
+    vi.mocked(signIn).mockResolvedValue({ ok: false, reason: "invalid_credentials" });
+
+    await expect(
+      submitSignIn(STEP, choice({ projectId: "2", password: "wrong" })),
+    ).resolves.toEqual({ ...STEP, error: "wrong_password" });
+  });
+
+  it("offers the new list when the backend asks to choose again", async () => {
+    const left = [PROJECTS[0]];
+    vi.mocked(signIn).mockResolvedValue({
+      ok: false,
+      reason: "choose_project",
+      projects: left,
+    });
+
+    await expect(
+      submitSignIn(STEP, choice({ projectId: "4", password: "secret" })),
+    ).resolves.toEqual({ ...STEP, projects: left, error: "project_unavailable" });
+  });
+
+  it("reports throttling in minutes", async () => {
+    vi.mocked(signIn).mockResolvedValue({
+      ok: false,
+      reason: "too_many_attempts",
+      retryAfterSeconds: 90,
+    });
+
+    await expect(
+      submitSignIn(STEP, choice({ projectId: "2", password: "secret" })),
+    ).resolves.toEqual({ ...STEP, error: "too_many_attempts", retryAfterMinutes: 2 });
+  });
+});

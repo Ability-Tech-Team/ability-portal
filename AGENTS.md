@@ -22,9 +22,19 @@ the workspace instead of assuming it exists.
   access: the portal backend checks passwords, and each product and its API
   enforce access, including on direct entry. There is no forgot- or
   set-password page (administrators reset passwords from Ability CRM).
+- **Repositories (the user's request, 2026-11-30):** this folder is in both
+  the `CRM/` monorepo and its own repository (`origin`
+  `Ability-Tech-Team/ability-portal`, branch `main`, nested here since
+  2026-11-30, with the same files). Git run here resolves to the nested one;
+  `git status` from `CRM/` shows the monorepo's view. The user commits and
+  pushes in both; leave changes uncommitted (`../AGENTS.md`, Read first).
 - **Independence:** this app has its own manifest, lockfile, environment files,
-  build output, and local Git repository. Never import runtime code from
-  `../Amer-CRM`, `../Ability-CRM`, or `../Ability-Community-Admin`.
+  and build output. Never import runtime code from
+  `../Amer-CRM`, `../Ability-CRM`, `../Ability-Community-Admin`, or
+  `../ability-crm-api`. The portal backend this app calls is a separate
+  service and isn't in the workspace. The portal backend forwards each
+  sign-in to the client's backend, `../ability-crm-api/`
+  (`<api-url>/auth/login`).
 - **Status (2026-11-01):** sign-in through the portal backend, sign-out, the
   `ability_portal_session` cookie, and the card states are implemented and
   were checked end to end against contract stand-ins (again on 2026-11-02,
@@ -46,9 +56,19 @@ the workspace instead of assuming it exists.
     value includes the backend's `/portal` prefix), from the browser with
     `credentials: 'include'`, so the browser receives the backend's HttpOnly
     `access_token`. 401 and 422 are wrong credentials, 429 is throttling (with
-    `Retry-After` when exposed), a `step` other than `done` is a client or
-    project choice (not offered yet), and anything else, including a CORS
-    block, is "unavailable".
+    `Retry-After` when exposed), `step: "chooseProject"` with `projects` is
+    the project step (below), another `step` other than `done` is a client
+    choice (not offered yet), and anything else, including a CORS block, is
+    "unavailable".
+  - **Project step (2026-11-30, Amer CRM's flow, the user's decision):** an
+    employee who works in several projects gets `step: "chooseProject"`,
+    `projects[{id, nameEn, nameAr}]`, and no cookie.
+    `components/ProjectChoiceDialog.tsx` (a modal `<dialog>`) asks them to
+    choose a project and type the password again. `submitSignIn` then signs
+    in again with `projectId` (one of the offered ids only) and completes the
+    sign-in as usual. The password isn't kept between the steps. A 401 there
+    is a wrong password or a project no longer theirs; another
+    `chooseProject` shows the new list.
   - **Local development** (`src/lib/devApiProxy.ts`): under `next dev`,
     `getPortalApiUrl()` returns `/api/dev-proxy/portal`, which
     `next.config.ts` forwards to `NEXT_PUBLIC_PORTAL_API_URL` (same-origin

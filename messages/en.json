@@ -47,7 +47,22 @@
     "submit": "Sign in",
     "submitting": "Signing in…",
     "invalidCredentials": "The email address or password is incorrect.",
-    "choiceRequired": "Your email address belongs to more than one organization or project, and choosing one here isn’t available yet. Contact Ability Tech.",
+    "choiceRequired": "Your email address belongs to more than one organization, and choosing one here isn’t available yet. Contact Ability Tech.",
+    "projectStep": {
+      "title": "Choose a project",
+      "hint": "Your account works in more than one project. Choose the one to open, and enter your password again to continue.",
+      "project": "Project",
+      "projectPlaceholder": "Select a project",
+      "confirmPassword": "Confirm your password",
+      "submit": "Sign in again",
+      "submitting": "Signing in…",
+      "cancel": "Cancel",
+      "errors": {
+        "project_required": "Choose a project.",
+        "wrong_password": "The password is incorrect, or this project is no longer open to your account.",
+        "project_unavailable": "That project is no longer open to your account. Choose another one."
+      }
+    },
     "noAccount": "Your organization’s administrator creates your account. If you don’t have one yet, ask them.",
     "notices": {
       "signed-out": "You’ve signed out.",

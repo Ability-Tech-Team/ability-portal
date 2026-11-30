@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 /**
  * The portal backend's sign-in and sign-out, called from the browser so that
  * the browser itself receives (and later drops) the backend's HttpOnly
@@ -10,18 +12,43 @@
  * Statuses follow the backend's OpenAPI description (`/docs-json`). Anything
  * else, including a network error, a browser CORS block, or the 404 the
  * backend answers when it can't reach the client's backend, is "unavailable".
+ *
+ * A person who works in several projects of their organization gets
+ * `step: "chooseProject"` with the projects, and no cookie. They choose one
+ * and sign in again with `projectId` (the same flow as Amer CRM's sign-in).
  */
 
 const REQUEST_TIMEOUT_MS = 10_000;
 
+/** A project the person can sign in to, from the `chooseProject` answer. */
+export type ProjectChoice = { id: number; nameEn: string | null; nameAr: string | null };
+
+const projectName = z.string().trim().max(200).nullish().transform((name) => name || null);
+
+const projectChoiceSchema = z.object({
+  step: z.literal("chooseProject"),
+  projects: z
+    .array(
+      z.object({
+        id: z.number().int().positive(),
+        nameEn: projectName,
+        nameAr: projectName,
+      }),
+    )
+    .min(1)
+    .max(200),
+});
+
 export type PortalSignInResult =
   /** The answer is checked again on the Portal's server before it is stored. */
   | { ok: true; answer: unknown }
+  /** Sign in again with one of these projects' `id` as `projectId`. */
+  | { ok: false; reason: "choose_project"; projects: ProjectChoice[] }
   | {
       ok: false;
       /**
-       * `choice_required`: the email belongs to several clients or projects,
-       * and the backend asks to choose one (not offered yet).
+       * `choice_required`: the backend asks for another choice, such as
+       * between organizations (`clientCode`, not offered yet).
        */
       reason: "invalid_credentials" | "choice_required" | "unavailable";
     }
@@ -31,8 +58,9 @@ const UNAVAILABLE = { ok: false, reason: "unavailable" } as const;
 
 export async function signIn(
   baseUrl: string,
-  credentials: { email: string; password: string },
+  credentials: { email: string; password: string; projectId?: number },
 ): Promise<PortalSignInResult> {
+  const { email, password, projectId } = credentials;
   let response: Response;
   try {
     response = await fetch(`${baseUrl}/auth/login`, {
@@ -41,7 +69,11 @@ export async function signIn(
       cache: "no-store",
       redirect: "error",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify(credentials),
+      body: JSON.stringify({
+        email,
+        password,
+        ...(projectId !== undefined ? { projectId } : {}),
+      }),
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
   } catch {
@@ -73,6 +105,15 @@ export async function signIn(
 
   if (step === "done") {
     return { ok: true, answer: body };
+  }
+
+  const projectChoice = projectChoiceSchema.safeParse(body);
+  if (projectChoice.success) {
+    return {
+      ok: false,
+      reason: "choose_project",
+      projects: projectChoice.data.projects,
+    };
   }
 
   return typeof step === "string"
